@@ -28,6 +28,11 @@
                 "https://x.com/*"
             ],
             "run_at": "document_start"
+        },
+        {
+            "js": ["scripts/tiktok.js"],
+            "matches": ["https://www.tiktok.com/"],
+            "run_at": "document_start"
         }
     ]
 
