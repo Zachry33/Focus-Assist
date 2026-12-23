@@ -5,7 +5,7 @@ const LIMIT = 500;
 let timeoutID;
 let numTweets = 0;
 const MAX_TWEETS = 15;
-const LOCK_DURATION = 1000 * 60 * 90; // How long the feed stays locked (ms)
+const LOCK_DURATION = 1000 * 60 * 90; // How long a session lasts in ms
 const seenTweetIds = new Set();
 // Feed pages where tweets count towards the limit (the page itself or any subpath)
 const COUNTED_PATHS = ['/home', '/explore', '/search', '/hashtag', '/i/lists', '/i/communities', '/i/bookmarks', '/i/trending'];
@@ -13,25 +13,24 @@ const COUNTED_PATHS = ['/home', '/explore', '/search', '/hashtag', '/i/lists', '
 // Function to process or count tweets
 async function handleTwitterFeed(node) {
 
-    // Read the shared count so every tab stays in sync
-    const { tweetCount = 0, unlockTime } = await chrome.storage.local.get(["tweetCount", "unlockTime"]);
+    // Read the shared session so every tab stays in sync
+    let { tweetCount = 0, sessionStart } = await chrome.storage.local.get(["tweetCount", "sessionStart"]);
     numTweets = tweetCount;
 
     console.log(numTweets);
 
-    // If reached max tweets, lock the feed unless the lock period has expired
-    if (numTweets > MAX_TWEETS) {
-        const overlayShown = document.getElementById("focus-assist-overlay");
-        const lockExpired = unlockTime && (Date.now() >= unlockTime || unlockTime - Date.now() > LOCK_DURATION);
-        if (!overlayShown && lockExpired) {
-            // Session lock is over so reset the count and keep counting
-            await chrome.storage.local.set({ tweetCount: 0 });
-            await chrome.storage.local.remove("unlockTime");
-            numTweets = 0;
-        } else {
-            await startLock(unlockTime);
-            return;
-        }
+    const overlayShown = document.getElementById("focus-assist-overlay");
+    const sessionExpired = isSessionExpired(sessionStart);
+
+    // If reached max tweets, keep the feed locked until the session is over
+    if (numTweets > MAX_TWEETS && (overlayShown || !sessionExpired)) {
+        lockFeed(sessionStart + LOCK_DURATION);
+        return;
+    }
+
+    // The old session is over, so the next tweet found will be tweet number 1 of a new one
+    if (sessionExpired) {
+        numTweets = 0;
     }
 
     // If the user is not on a feed page like the home page then there shouldnt be a limit
@@ -57,9 +56,8 @@ async function handleTwitterFeed(node) {
             if (!seenTweetIds.has(id)) {
                 seenTweetIds.add(id);
                 if (!tweetsFound) {
-                    numTweets++;
                     tweetsFound = true;
-                    await chrome.storage.local.set({ tweetCount: numTweets });
+                    sessionStart = await countTweet(sessionStart);
                 }
             }
         } else {
@@ -67,9 +65,8 @@ async function handleTwitterFeed(node) {
             if (!tweet.dataset.focusAssistProcessed) {
                 tweet.dataset.focusAssistProcessed = "true";
                 if (!tweetsFound) {
-                    numTweets++;
                     tweetsFound = true;
-                    await chrome.storage.local.set({ tweetCount: numTweets });
+                    sessionStart = await countTweet(sessionStart);
                 }
             }
         }
@@ -77,17 +74,28 @@ async function handleTwitterFeed(node) {
 
     // Once the limit is exceeded, lock the feed
     if (numTweets > MAX_TWEETS) {
-        await startLock(unlockTime);
+        lockFeed(sessionStart + LOCK_DURATION);
     }
 }
 
-// Lock the feed and record when it should unlock, if not already recorded
-async function startLock(unlockTime) {
-    if (!unlockTime) {
-        unlockTime = Date.now() + LOCK_DURATION;
-        await chrome.storage.local.set({ unlockTime });
+// Count a tweet and starts a new session if it is tweet number 1. Also returns the session's start time
+async function countTweet(sessionStart) {
+    numTweets++;
+    if (numTweets === 1) {
+        sessionStart = Date.now();
     }
-    lockFeed(unlockTime);
+    await chrome.storage.local.set({ tweetCount: numTweets, sessionStart });
+    return sessionStart;
+}
+
+// A session lasts for LOCK_DURATION starting on the first tweet
+function isSessionExpired(sessionStart) {
+    if (!sessionStart) {
+        return true;
+    }
+    const elapsed = Date.now() - sessionStart;
+    // A negative time means the system clock was moved back, so the start time cant be trusted
+    return elapsed < 0 || elapsed >= LOCK_DURATION;
 }
 
 // Check if the current page is a feed that counts towards the limit
