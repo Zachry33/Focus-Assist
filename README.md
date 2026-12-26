@@ -1,6 +1,6 @@
 # Focus Assist
 
-A Chrome extension that reduces short form content consumption by removing, blocking, and limiting it on sites like YouTube and Twitter/X.
+A Chrome extension that reduces short form content consumption by removing, blocking, and limiting it.
 
 ## Features
 
@@ -17,23 +17,22 @@ Strips Shorts from the interface so they never show up as a distraction:
 
 ### Twitter/X
 
-Puts a cap on how much of the feed you can scroll through:
+Puts a cap on how much of the feed you can scroll through per session:
 
-- Counts the tweets that load into your timeline
-- Ignores promoted tweets (ads) so they don't count toward your limit
-- Doesn't count or restrict anything when you open a specific tweet thread (`/status/...`)
-- Once the limit (default: **15**) is exceeded, a blocker message is shown and page scrolling is disabled
+- A session starts with the first tweet counted and lasts **90 minutes**
+- Once the session's limit (**15**) is exceeded, a blocker message shows when the feed unlocks and page scrolling is disabled
+- While locked, the block applies across the whole site, including individual tweets and profiles
+- When the session is over, refresh the page to clear the blocker. The next tweet counted starts a new session
 
-## Installation
+What counts toward the limit:
 
-The extension isn't packaged for the Chrome Web Store as of this moment, so load it as an unpacked extension:
+- Only feed pages count: Home, Explore, Search, hashtags, Lists, Communities, Bookmarks, and Trending.
+- Promoted tweets (ads) are ignored
 
-1. Clone or download this repository.
-2. Open `chrome://extensions` in Chrome (or any Chromium based browser).
-3. Enable **Developer mode** (top right).
-4. Click **Load unpacked** and select the project folder (the one containing `manifest.json`).
-5. Visit YouTube or Twitter/X. The extension runs automatically, with no configuration needed.
+### TikTok
 
-## Configuration
+Blocks `tiktok` entirely by replacing every page with a short "blocked" message.
 
-There's no settings UI by design as being able to change the limit provides an easy way to circumvent the limits set.
+## Permissions
+
+- `storage`: saves the tweet count and session start time locally in your browser. The extension doesn't send any data anywhere.
