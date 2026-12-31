@@ -6,7 +6,7 @@ A Chrome extension that reduces short form content consumption by removing, bloc
 
 ### YouTube
 
-Strips Shorts from the interface so they never show up as a distraction:
+Remove shorts and shorts related items from the interface to prevent them from showing up as a distraction:
 
 - Removes the **Shorts** entry from the navigation sidebar
 - Removes Shorts shelves/carousels on the home page, search results, channel pages, and the related videos panel
